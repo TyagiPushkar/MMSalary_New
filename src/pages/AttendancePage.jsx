@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import PageTitle from "../components/shared/PageTitle";
+import { attendanceService } from "../services/attendanceService";
 import {
   fetchAttendanceByDateThunk,
   fetchAttendanceByOneDateThunk,
+  fetchMonthlyAttendanceThunk
 } from "../store/slices/attendanceSlice";
 import { FiDownload } from "react-icons/fi";
 import { FaFilter, FaTimes } from "react-icons/fa";
@@ -13,7 +15,7 @@ const HEADER_BLUE = "#1547bd";
 const EXPORT = [
   { key: "employeeid", label: "Employee ID" },
   { key: "name", label: "Employee Name" },
-  { key: "employee_role", label: "Designation" }, 
+  { key: "employee_role", label: "Designation" },
   { key: "officeid", label: "Office ID" },
   { key: "entry_date", label: "Entry Date" },
   { key: "entry_time", label: "Entry Time" },
@@ -21,6 +23,16 @@ const EXPORT = [
   { key: "exit_time", label: "Exit Time" },
   { key: "working_hours", label: "Working Hours" },
   // Add more columns as needed
+];
+
+const MONTHLY_EXPORT = [
+  { key: "employeeid", label: "Employee ID" },
+  { key: "name", label: "Employee Name" },
+  { key: "employee_role", label: "Designation" },
+  { key: "officeid", label: "Office ID" },
+  { key: "total_days", label: "Total Days" },
+  { key: "present", label: "Present" },
+  { key: "absent", label: "Absent" },
 ];
 
 const calculateHours = (entry, exit) => {
@@ -62,8 +74,8 @@ function exportCsv(rows, suffix = "employees") {
           if (k === "working_hours") {
             value =
               r.working_hours &&
-              r.working_hours !== "00:00" &&
-              r.working_hours !== "00:00:00"
+                r.working_hours !== "00:00" &&
+                r.working_hours !== "00:00:00"
                 ? r.working_hours
                 : calculateHours(r.entry_time, r.exit_time);
           }
@@ -88,6 +100,35 @@ function exportCsv(rows, suffix = "employees") {
   URL.revokeObjectURL(url);
 }
 
+
+
+function exportMonthlyCsv(rows, month) {
+  if (!rows.length) return;
+
+  const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+
+  const header = MONTHLY_EXPORT.map(col => col.label).join(",");
+
+  const body = rows
+    .map(row =>
+      MONTHLY_EXPORT.map(col => esc(row[col.key])).join(",")
+    )
+    .join("\n");
+
+  const blob = new Blob([header + "\n" + body], {
+    type: "text/csv;charset=utf-8;",
+  });
+
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `Monthly_Attendance_${month}.csv`;
+  link.click();
+
+  URL.revokeObjectURL(url);
+}
+
 const formatDate = (dateStr) => {
   if (!dateStr) return "—";
 
@@ -100,17 +141,25 @@ const formatDate = (dateStr) => {
   return `${day}/${month}/${year}`;
 };
 
+
+
+
 function AttendancePage() {
   const dispatch = useDispatch();
-  const { items, range, loading, error } = useSelector(
+  const { items, range,loading, error } = useSelector(
     (state) => state.attendance,
   );
+
+  const { token, user } = useSelector((state) => state.auth);
 
   const [searchName, setSearchName] = useState("");
   const [page, setPage] = useState(1);
   const pageSize = 10;
   const [selectedDate, setSelectedDate] = useState(
     new Date().toISOString().split("T")[0],
+  );
+   const [selectedMonth, setSelectedMonth] = useState(
+    new Date().toISOString().slice(0, 7)
   );
   // const [toDate, setToDate] = useState(new Date().toISOString().split("T")[0]);
   const [appliedName, setAppliedName] = useState("");
@@ -126,16 +175,12 @@ function AttendancePage() {
     employee_role: "",
   });
 
-  // Fetch attendance when date changes
-  // useEffect(() => {
-  //   dispatch(
-  //     fetchAttendanceByDateThunk({ fromdate: selectedDate, todate: toDate }),
-  //   );
-  // }, [dispatch, selectedDate, toDate]);
+ 
   useEffect(() => {
     dispatch(fetchAttendanceByOneDateThunk({ date: selectedDate }));
   }, [dispatch, selectedDate]);
 
+ 
   // Filter data by name on frontend
   // Filter data by multiple fields on frontend
   const filteredData = useMemo(() => {
@@ -204,8 +249,10 @@ function AttendancePage() {
 
   const handleDateChange = (e) => {
     setSelectedDate(e.target.value);
+    
   };
   //export modal state
+ 
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [exportfromDate, setexportFromDate] = useState(
     new Date().toISOString().split("T")[0],
@@ -214,18 +261,48 @@ function AttendancePage() {
     new Date().toISOString().split("T")[0],
   );
 
+
+const confirmMonthlyExport = async () => {
+  try {
+   const response = await attendanceService.getMonthlyAttendance({
+      token,
+      month: selectedMonth,
+    });
+
+     const rows = response.data;
+
+    if (!rows || rows.length === 0) {
+      alert("No monthly attendance found.");
+      return;
+    }
+
+    exportMonthlyCsv(rows, selectedMonth);
+
+  } catch (err) {
+    console.error(err);
+    alert("Failed to export monthly attendance.");
+  }
+};
+
   // Execute distinct independent API endpoint execution matrix for CSV ranges dumps
   const confirmExport = async () => {
     try {
       // Dispatch the thunk to fetch data for the date range
-      const response = await dispatch(
-        fetchAttendanceByDateThunk({
-          fromdate: exportfromDate,
-          todate: exportToDate,
-        }),
-      ).unwrap();
+      // const response = await dispatch(
+      //   fetchAttendanceByDateThunk({
+      //     fromdate: exportfromDate,
+      //     todate: exportToDate,
+      //   }),
+      // ).unwrap();
 
-      console.log( "Checking attendance data", response);
+      const response = await attendanceService.getAttendanceByDate({
+        token,
+        user,
+        from: exportfromDate,
+        to: exportToDate,
+      });
+
+      console.log("Checking attendance data", response);
 
       // Response is directly the data array from the thunk
       const exportData = Array.isArray(response) ? response : response?.data || [];
@@ -286,16 +363,6 @@ function AttendancePage() {
   );
 
 
-  //   const isFilterApplied = useMemo(() => {
-  //   const hasSearchInput = searchName.trim() !== "";
-  //   const hasAppliedSearch = appliedName.trim() !== "";
-  //   const hasColumnFilters = Object.values(filters).some(
-  //     (val) => val !== undefined && val !== null && String(val).trim() !== ""
-  //   );
-  //   return hasSearchInput || hasAppliedSearch || hasColumnFilters;
-  // }, [searchName, appliedName, filters]);
-
-
   const isFilterApplied = useMemo(() => {
     const today = new Date().toISOString().split("T")[0];
     const hasDateChanged = selectedDate !== today;
@@ -310,22 +377,44 @@ function AttendancePage() {
 
 
   return (
-    <section className="flex flex-col gap-4 overflow-hidden">
+    <section className="flex flex-col gap-0 overflow-hidden">
       <div className="flex items-center justify-between">
         <PageTitle
           title="Attendance"
           subtitle="View attendance records with entry and exit photos."
         />
 
-        <button
-          type="button"
-          className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-sm font-medium hover:bg-slate-50 transition-all duration-200 flex items-center gap-1"
-          style={{ color: HEADER_BLUE }}
-          onClick={() => setExportModalOpen(true)}
-        >
-          <FiDownload size={16} />
-          Export Range CSV
-        </button>
+      <div className="flex justify-center mb-2">
+     <div className="w-[500px] rounded-xl border border-blue-100 bg-gradient-to-r from-blue-200 via-blue-100 to-gray px-6 py-2 shadow-sm">
+    <h4 className="mb-2 text-center text-base font-semibold text-slate-800">
+      Monthly Report    
+    </h4>
+
+    <div className="flex items-end justify-center gap-2">
+      <div>
+        <label className="mb-1 pl-1 block  text-[11px] font-medium uppercase tracking-wide text-slate-500">
+          Month
+        </label>
+
+        <input
+          type="month"
+          value={selectedMonth}
+          onChange={(e) => setSelectedMonth(e.target.value)}
+          className="w-36 rounded-lg border border-slate-300 px-4 py-2 text-sm outline-none transition hover:border-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 mr-5"
+        />
+      </div>
+
+      <button
+        type="button"
+        onClick={confirmMonthlyExport}
+        title={`Export ${selectedMonth} Attendance`}
+        className="flex h-10 w-10 items-center justify-center rounded-lg border border-blue-200 bg-white text-blue-600 shadow-sm transition-all duration-200 hover:bg-blue-50"
+      >
+        <FiDownload size={18} />
+      </button>
+    </div>
+  </div>
+</div>
       </div>
 
       {error && (
@@ -340,8 +429,8 @@ function AttendancePage() {
       >
         {/* Toolbar with Filters */}
         <div className="border-b border-slate-200 px-4 py-3">
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="flex-1 min-w-[200px]">
+          <div className="flex items-end justify-between gap-4 flex-wrap">
+            <div className="w-64">
               <label className="mb-1 block text-xs font-bold text-slate-700">
                 Employee Name
               </label>
@@ -354,184 +443,184 @@ function AttendancePage() {
               />
             </div>
 
-            <div className="w-40">
-              <label className="mb-1 block text-xs font-bold text-slate-700">
-                {/* FROM */}
-                DATE
-              </label>
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={handleDateChange}
-                className="w-full rounded-lg border-[1.5px] border-slate-300 px-3 py-2 text-sm outline-none transition hover:border-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/25"
-              />
+
+            <div className="flex items-end gap-3 flex-wrap">
+
+              <div className="w-40">
+                <label className="mb-1 block text-xs font-bold text-slate-700">
+                  {/* FROM */}
+                  DATE
+                </label>
+                <input
+                  type="date"
+                  value={selectedDate}
+                  onChange={handleDateChange}
+                  className="w-full rounded-lg border-[1.5px] border-slate-300 px-3 py-2 text-sm outline-none transition hover:border-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/25"
+                />
+              </div>
+
+
+              <button
+                onClick={handleSearch}
+                className="rounded-lg px-4 py-2 text-sm font-bold text-white transition hover:brightness-110"
+                style={{ backgroundColor: HEADER_BLUE }}
+              >
+                Search
+              </button>
+
+
+
+              <button
+                onClick={handleReset}
+                className="rounded-lg border-[1.5px] px-4 py-2 text-sm font-bold transition-all duration-200 shadow-sm hover:brightness-95"
+                style={
+                  isFilterApplied
+                    ? { backgroundColor: "#fef2f2", borderColor: "#f43f5e", color: "#e11d48" } // 🔴 Active Red State
+                    : { backgroundColor: "#ffffff", borderColor: "#94a3b8", color: "#1e293b" } // ⚪ Default Gray State
+                }
+              >
+                Reset
+              </button>
+
+              <button
+                type="button"
+                className="h-10 w-10 rounded-lg border border-slate-300 bg-white  hover:bg-slate-50 transition-all duration-200 flex items-center justify-center"
+                style={{ color: HEADER_BLUE }}
+                onClick={() => setExportModalOpen(true)}
+                title="Export CSV"
+              >
+                <FiDownload size={16} />
+
+              </button>
+
             </div>
-            {/* <div className="w-40">
-              <label className="mb-1 block text-xs font-bold text-slate-700">
-                TO
-              </label>
-              <input
-                type="date"
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-                className="w-full rounded-lg border-[1.5px] border-slate-300 px-3 py-2 text-sm outline-none transition hover:border-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/25"
-              />
-            </div> */}
-
-            <button
-              onClick={handleSearch}
-              className="rounded-lg px-4 py-2 text-sm font-bold text-white transition hover:brightness-110"
-              style={{ backgroundColor: HEADER_BLUE }}
-            >
-              Search
-            </button>
-
-            {/* <button
-              onClick={handleReset}
-              className="rounded-lg border-[1.5px] border-slate-400 bg-white px-4 py-2 text-sm font-bold text-slate-800 transition hover:bg-slate-50"
-            >
-              Reset
-            </button> */}
-            
-            <button
-              onClick={handleReset}
-              className="rounded-lg border-[1.5px] px-4 py-2 text-sm font-bold transition-all duration-200 shadow-sm hover:brightness-95"
-              style={
-                isFilterApplied
-                  ? { backgroundColor: "#fef2f2", borderColor: "#f43f5e", color: "#e11d48" } // 🔴 Active Red State
-                  : { backgroundColor: "#ffffff", borderColor: "#94a3b8", color: "#1e293b" } // ⚪ Default Gray State
-              }
-            >
-              Reset
-            </button>
 
           </div>
         </div>
 
         {/* Table Section */}
-        <div className="flex-1 overflow-auto">
-          {loading ? (
-            <div className="flex items-center justify-center py-8">
-              <p className="text-sm text-slate-500">Loading attendance...</p>
-            </div>
-          ) : (
-            <table className="w-full text-left text-sm">
-              <thead
-                className="sticky top-0 bg-white"
-                style={{ backgroundColor: HEADER_BLUE }}
+       <div className="flex-1 overflow-auto">
+  {loading ? (
+    <div className="flex items-center justify-center py-8">
+      <p className="text-sm text-slate-500">Loading attendance...</p>
+    </div>
+  ) : (
+    <table className="w-full text-left text-sm">
+      <thead
+        className="sticky top-0 bg-white"
+        style={{ backgroundColor: HEADER_BLUE }}
+      >
+        <tr>
+          {renderHeader("Employee ID", "employeeid")}
+          {renderHeader("Employee", "name")}
+          {renderHeader("Designation", "employee_role")}
+          {renderHeader("Office ID", "officeid")}
+          {renderHeader("Entry Time", "entry_time", "time")}
+          {renderHeader("Exit Time", "exit_time", "time")}
+          <th className="px-4 py-3 font-semibold text-white">Hours</th>
+          <th className="px-4 py-3 font-semibold text-white">Photos</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {pageRows.length === 0 ? (
+          <tr>
+            <td
+              colSpan="8"
+              className="py-8 text-center text-sm text-slate-500"
+            >
+              No attendance records found.
+            </td>
+          </tr>
+        ) : (
+          pageRows.map((record, idx) => {
+            const displayHours =
+              record.working_hours &&
+              record.working_hours !== "00:00" &&
+              record.working_hours !== "00:00:00"
+                ? record.working_hours
+                : calculateHours(record.entry_time, record.exit_time);
+
+            return (
+              <tr
+                key={record.id}
+                className={`border-t border-slate-100 hover:bg-slate-50 transition ${
+                  idx % 2 === 0 ? "bg-white" : "bg-slate-50/50"
+                }`}
               >
-                <tr>
-                  {renderHeader("Employee ID", "employeeid")}
-                  {renderHeader("Employee", "name")}
-                  {renderHeader("Designation", "employee_role")}
-                  {renderHeader("Office ID", "officeid")}
-                  {renderHeader("Entry Time", "entry_time", "time")}
-                  {renderHeader("Exit Time", "exit_time", "time")}
-                  <th className="px-4 py-3 font-semibold text-white">Hours</th>
-                  <th className="px-4 py-3 font-semibold text-white">Photos</th>
-                </tr>
-              </thead>
+                <td className="px-4 py-3 text-slate-700">
+                  {record.employeeid}
+                </td>
 
-              <tbody>
-                {pageRows.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan="7"
-                      className="py-8 text-center text-sm text-slate-500"
-                    >
-                      No attendance records found.
-                    </td>
-                  </tr>
-                ) : (
-                  pageRows.map((record, idx) => {
-                    const displayHours =
-                      record.working_hours &&
-                      record.working_hours !== "00:00" &&
-                      record.working_hours !== "00:00:00"
-                        ? record.working_hours
-                        : calculateHours(record.entry_time, record.exit_time);
+                <td className="px-4 py-3 font-medium text-slate-900">
+                  {record.name}
+                </td>
 
-                    return (
-                      <tr
-                        key={record.id}
-                        className={`border-t border-slate-100 hover:bg-slate-50 transition ${
-                          idx % 2 === 0 ? "bg-white" : "bg-slate-50/50"
-                        }`}
+                <td className="px-4 py-3 font-medium text-slate-900">
+                  {record.employee_role || "—"}
+                </td>
+
+                <td className="px-4 py-3 font-medium text-slate-900">
+                  {record.officeid}
+                </td>
+
+                <td className="px-4 py-3 text-slate-700">
+                  {formatDate(record.entry_date)} {record.entry_time}
+                </td>
+
+                <td className="px-4 py-3 text-slate-700">
+                  {record.exit_date
+                    ? `${formatDate(record.exit_date)} ${record.exit_time || ""}`
+                    : "N/A"}
+                </td>
+
+                <td className="px-4 py-3">
+                  <span className="inline-block rounded-md bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                    {displayHours || "00:00"} hrs
+                  </span>
+                </td>
+
+                <td className="px-4 py-3">
+                  <div className="flex gap-2">
+                    {record.entry_photo && (
+                      <a
+                        href={record.entry_photo}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Entry Photo"
                       >
-                        <td className="px-4 py-3 text-slate-700">
-                          {record.employeeid}
-                        </td>
+                        <img
+                          src={record.entry_photo}
+                          alt="Entry"
+                          className="h-10 w-10 object-cover rounded-md border border-gray-200 hover:scale-105 transition"
+                        />
+                      </a>
+                    )}
 
-                        <td className="px-4 py-3 font-medium text-slate-900">
-                          {record.name}
-                        </td>
-
-                        <td className="px-4 py-3 font-medium text-slate-900">
-                          {/* {record.designation} */}
-                          {record.employee_role || "—"}
-                        </td>
-                        
-                        <td className="px-4 py-3 font-medium text-slate-900">
-                          {record.officeid}
-                        </td>
-
-                        <td className="px-4 py-3 text-slate-700">
-                          {formatDate(record.entry_date)} {record.entry_time}
-                        </td>
-
-                        <td className="px-4 py-3 text-slate-700">
-                          {record.exit_date
-                            ? `${formatDate(record.exit_date)} ${record.exit_time || ""}`
-                            : "N/A"}
-                        </td>
-
-                        <td className="px-4 py-3">
-                          <span className="inline-block rounded-md bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                            {displayHours || "00:00"} hrs
-                          </span>
-                        </td>
-
-                        <td className="px-4 py-3">
-                          <div className="flex gap-2">
-                            {record.entry_photo && (
-                              <a
-                                href={record.entry_photo}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title="Entry Photo"
-                              >
-                                <img
-                                  src={record.entry_photo}
-                                  alt="Entry"
-                                  className="h-10 w-10 object-cover rounded-md border border-gray-200 hover:scale-105 transition"
-                                />
-                              </a>
-                            )}
-
-                            {record.exit_photo && (
-                              <a
-                                href={record.exit_photo}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title="Exit Photo"
-                              >
-                                <img
-                                  src={record.exit_photo}
-                                  alt="Exit"
-                                  className="h-10 w-10 object-cover rounded-md border border-gray-200 hover:scale-105 transition"
-                                />
-                              </a>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          )}
-        </div>
+                    {record.exit_photo && (
+                      <a
+                        href={record.exit_photo}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Exit Photo"
+                      >
+                        <img
+                          src={record.exit_photo}
+                          alt="Exit"
+                          className="h-10 w-10 object-cover rounded-md border border-gray-200 hover:scale-105 transition"
+                        />
+                      </a>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            );
+          })
+        )}
+      </tbody>
+    </table>
+  )}
+</div>
 
         {/* Footer */}
         <div
@@ -542,9 +631,9 @@ function AttendancePage() {
             {filteredData.length === 0
               ? "No rows"
               : `Showing ${(currentPage - 1) * pageSize + 1}–${Math.min(
-                  currentPage * pageSize,
-                  filteredData.length,
-                )} of ${filteredData.length}`}
+                currentPage * pageSize,
+                filteredData.length,
+              )} of ${filteredData.length}`}
           </span>
 
           <div className="flex items-center gap-2">

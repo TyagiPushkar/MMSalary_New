@@ -511,6 +511,7 @@ function EmployeeListPage() {
   const EXPORT_COLUMNS = [
     { key: "employeeid", label: "Employee ID" },
     { key: "name", label: "Name" },
+    { key: "gender", label: "Gender" },
     { key: "phone", label: "Phone" },
     { key: "officeid", label: "Office ID" },
     { key: "employee_role", label: "Designation" },
