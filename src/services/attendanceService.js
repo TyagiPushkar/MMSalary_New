@@ -34,6 +34,38 @@ export const attendanceService = {
     return response.data?.data ?? [];
   },
 
+  async getMonthlyAttendance({ token, month }) {
+  try {
+
+    const url = `/attandance/get_all_attandance_new1.php?month=${month}`;
+
+    console.log("Monthly API URL:", url);
+
+    const response = await axiosInstance.get(
+      url,
+      {
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    console.log("Monthly API Response:", response.data);
+
+    return {
+      data: response.data?.data ?? [],
+    };
+
+  } catch (error) {
+    console.log("Monthly API Error:", error);
+
+    return {
+      data: [],
+      error: error.message,
+    };
+  }
+},
   async fetchAllEmployeesAttendance({ from, to }, token) {
     const url = `/attandance/get_all_employee_attandance_new.php?fromDate=${from}&toDate=${to}`;
     // const url = `/attandance/test.php?fromDate=${from}&toDate=${to}`;

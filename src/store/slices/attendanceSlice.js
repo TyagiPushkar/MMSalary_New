@@ -39,11 +39,33 @@ export const fetchAttendanceByDateThunk = createAsyncThunk(
   },
 );
 
+export const fetchMonthlyAttendanceThunk = createAsyncThunk(
+  "attendance/fetchMonthlyAttendance",
+    
+  async ({ month }, thunkApi) => {
+    try {
+      console.log("Thunk called with month:", month);
+      const { token } = thunkApi.getState().auth;
+
+      const result = await attendanceService.getMonthlyAttendance({
+        token,
+        month
+      });
+
+      // return result.data || [];
+      return result.data;
+    } catch (error) {
+      return thunkApi.rejectWithValue(error.message);
+    }
+  }
+);
+
 const attendanceSlice = createSlice({
   name: "attendance",
   initialState: {
     items: [],
     range: [],
+    monthly: [],
     loading: false,
     error: null,
   },
@@ -89,7 +111,24 @@ const attendanceSlice = createSlice({
         state.loading = false;
         state.error = action.payload;
         state.items = [];
-      });
+      })
+
+      .addCase(fetchMonthlyAttendanceThunk.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+        state.monthly = [];
+      })
+
+      .addCase(fetchMonthlyAttendanceThunk.fulfilled, (state, action) => {
+        state.loading = false;
+        state.monthly = action.payload;
+      })
+
+      .addCase(fetchMonthlyAttendanceThunk.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
+        state.monthly = [];
+      })
   },
 });
 
