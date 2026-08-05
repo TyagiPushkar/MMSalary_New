@@ -543,7 +543,6 @@ function EmployeeListPage() {
     ...(userType === "super" ? [{ key: "salary", label: "Salary" }] : []),
   ];
 
-
   //  const hasActiveFilters = useMemo(() => {
   //   const hasGlobalSearch = quickFilter.trim() !== "";
   //   const hasColumnFilter = Object.values(filters).some(
@@ -555,7 +554,7 @@ function EmployeeListPage() {
   const handleReset = () => {
     // 1. Clear global search bar
     setQuickFilter("");
-    
+
     // 2. Clear all column-specific filters
     setFilters({
       employeeid: "",
@@ -565,23 +564,20 @@ function EmployeeListPage() {
       officeid: "",
       status: "",
     });
-    
+
     // 3. Close any active filter input panel
     setActiveFilter(null);
-    
+
     // 4. Send pagination back to page 1
     setPage(1);
   };
-
-
   const isFilterApplied = useMemo(() => {
     const hasGlobalSearch = quickFilter.trim() !== "";
     const hasColumnFilters = Object.values(filters).some(
-      (val) => val !== undefined && val !== null && String(val).trim() !== ""
+      (val) => val !== undefined && val !== null && String(val).trim() !== "",
     );
     return hasGlobalSearch || hasColumnFilters;
   }, [quickFilter, filters]);
-
 
   return (
     <section className="flex flex-col overflow-hidden">
@@ -627,7 +623,7 @@ function EmployeeListPage() {
 
           <div className="flex-1" />
 
-            {/* <button
+          {/* <button
               type="button"
                disabled={!hasActiveFilters}
               // className="rounded-lg border border-rose-300 bg-white px-3 py-2 text-sm font-medium text-rose-600 hover:bg-rose-50 transition-all duration-200 flex items-center gap-2 shadow-sm"
@@ -659,17 +655,25 @@ function EmployeeListPage() {
             </button>
            */}
 
-           {/* <button onClick={handleReset} className="rounded-lg border-[1.5px] border-slate-400 bg-white px-5 py-2 text-sm font-bold text-slate-800 transition hover:bg-slate-50">
+          {/* <button onClick={handleReset} className="rounded-lg border-[1.5px] border-slate-400 bg-white px-5 py-2 text-sm font-bold text-slate-800 transition hover:bg-slate-50">
               Reset
             </button> */}
 
-            <button 
-            onClick={handleReset} 
+          <button
+            onClick={handleReset}
             className="rounded-lg border-[1.5px] px-5 py-2 text-sm font-bold transition-all duration-200 shadow-sm hover:brightness-95"
             style={
               isFilterApplied
-                ? { backgroundColor: "#fef2f2", borderColor: "#f43f5e", color: "#e11d48" } // 🔴 Active Red State
-                : { backgroundColor: "#ffffff", borderColor: "#94a3b8", color: "#1e293b" } // ⚪ Default Slate State
+                ? {
+                    backgroundColor: "#fef2f2",
+                    borderColor: "#f43f5e",
+                    color: "#e11d48",
+                  } // 🔴 Active Red State
+                : {
+                    backgroundColor: "#ffffff",
+                    borderColor: "#94a3b8",
+                    color: "#1e293b",
+                  } // ⚪ Default Slate State
             }
           >
             Reset
@@ -759,46 +763,50 @@ function EmployeeListPage() {
                         )}
                       </th>
                     ))}
-                    <th
-                      // key={col.key}
-                      className="text-left font-semibold whitespace-nowrap border-b border-white/20 relative"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span>Status</span>
+                    {userType === "super" && (
+                      <th
+                        // key={col.key}
+                        className="text-left font-semibold whitespace-nowrap border-b border-white/20 relative"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span>Status</span>
 
-                        <button
-                          onClick={() => toggleFilter("status")}
-                          className="hover:text-gray-300"
-                        >
-                          {activeFilter === "status" ? (
-                            <FaTimes size={12} />
-                          ) : (
-                            <FaFilter size={12} />
-                          )}
-                        </button>
-                      </div>
-
-                      {activeFilter === "status" && (
-                        <div className="absolute top-full left-0 mt-1 w-full px-2 z-20">
-                          <select
-                            value={filters.status}
-                            onChange={(e) =>
-                              handleInputChange("status", e.target.value)
-                            }
-                            className="w-full p-2 text-sm border rounded bg-white shadow text-black"
+                          <button
+                            onClick={() => toggleFilter("status")}
+                            className="hover:text-gray-300"
                           >
-                            {/* <option value="">All Status</option> */}
-                            <option value="1">Active</option>
-                            <option value="0">Inactive</option>
-                          </select>
+                            {activeFilter === "status" ? (
+                              <FaTimes size={12} />
+                            ) : (
+                              <FaFilter size={12} />
+                            )}
+                          </button>
                         </div>
-                      )}
-                    </th>
-                    <th
-                      className={`${cellPad} text-left font-semibold whitespace-nowrap border-b border-white/20 w-24`}
-                    >
-                      Action
-                    </th>
+
+                        {activeFilter === "status" && (
+                          <div className="absolute top-full left-0 mt-1 w-full px-2 z-20">
+                            <select
+                              value={filters.status}
+                              onChange={(e) =>
+                                handleInputChange("status", e.target.value)
+                              }
+                              className="w-full p-2 text-sm border rounded bg-white shadow text-black"
+                            >
+                              {/* <option value="">All Status</option> */}
+                              <option value="1">Active</option>
+                              <option value="0">Inactive</option>
+                            </select>
+                          </div>
+                        )}
+                      </th>
+                    )}
+                    {userType === "super" && (
+                      <th
+                        className={`${cellPad} text-left font-semibold whitespace-nowrap border-b border-white/20 w-24`}
+                      >
+                        Action
+                      </th>
+                    )}
                   </tr>
                 </thead>
                 <tbody className="bg-white">
@@ -863,12 +871,16 @@ function EmployeeListPage() {
                             </td>
                           ))}
                           <td className={`${cellPad} whitespace-nowrap`}>
-                            <StatusToggle
-                              isActive={isActive}
-                              onToggle={() => handleStatusToggle(row)}
-                              disabled={statusUpdateLoading}
-                              loading={statusUpdateLoading}
-                            />
+                            {userType === "super" && (
+                              <>
+                                <StatusToggle
+                                  isActive={isActive}
+                                  onToggle={() => handleStatusToggle(row)}
+                                  disabled={statusUpdateLoading}
+                                  loading={statusUpdateLoading}
+                                />
+                              </>
+                            )}
                           </td>
                           <td className={`${cellPad} whitespace-nowrap`}>
                             {userType === "super" && (
