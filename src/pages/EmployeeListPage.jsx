@@ -800,6 +800,7 @@ function EmployeeListPage() {
                         )}
                       </th>
                     )}
+                    {/* all this for super role */}
                     {userType === "super" && (
                       <th
                         className={`${cellPad} text-left font-semibold whitespace-nowrap border-b border-white/20 w-24`}
