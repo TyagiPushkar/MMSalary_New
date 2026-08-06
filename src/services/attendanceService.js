@@ -37,7 +37,7 @@ export const attendanceService = {
   async getMonthlyAttendance({ token, month }) {
   try {
 
-    const url = `/attandance/get_all_attandance_new.php?month=${month}`;
+    const url = `/attandance/get_all_attandance_new1.php?month=${month}`;
 
     console.log("Monthly API URL:", url);
 

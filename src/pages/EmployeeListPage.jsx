@@ -763,51 +763,51 @@ function EmployeeListPage() {
                         )}
                       </th>
                     ))}
-                    {userType === "super" && (
-                      <th
-                        // key={col.key}
-                        className="text-left font-semibold whitespace-nowrap border-b border-white/20 relative"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span>Status</span>
+                    {/* {userType === "super" && ( */}
+                    <th
+                      // key={col.key}
+                      className="text-left font-semibold whitespace-nowrap border-b border-white/20 relative"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span>Status</span>
 
-                          <button
-                            onClick={() => toggleFilter("status")}
-                            className="hover:text-gray-300"
+                        <button
+                          onClick={() => toggleFilter("status")}
+                          className="hover:text-gray-300"
+                        >
+                          {activeFilter === "status" ? (
+                            <FaTimes size={12} />
+                          ) : (
+                            <FaFilter size={12} />
+                          )}
+                        </button>
+                      </div>
+
+                      {activeFilter === "status" && (
+                        <div className="absolute top-full left-0 mt-1 w-full px-2 z-20">
+                          <select
+                            value={filters.status}
+                            onChange={(e) =>
+                              handleInputChange("status", e.target.value)
+                            }
+                            className="w-full p-2 text-sm border rounded bg-white shadow text-black"
                           >
-                            {activeFilter === "status" ? (
-                              <FaTimes size={12} />
-                            ) : (
-                              <FaFilter size={12} />
-                            )}
-                          </button>
+                            {/* <option value="">All Status</option> */}
+                            <option value="1">Active</option>
+                            <option value="0">Inactive</option>
+                          </select>
                         </div>
-
-                        {activeFilter === "status" && (
-                          <div className="absolute top-full left-0 mt-1 w-full px-2 z-20">
-                            <select
-                              value={filters.status}
-                              onChange={(e) =>
-                                handleInputChange("status", e.target.value)
-                              }
-                              className="w-full p-2 text-sm border rounded bg-white shadow text-black"
-                            >
-                              {/* <option value="">All Status</option> */}
-                              <option value="1">Active</option>
-                              <option value="0">Inactive</option>
-                            </select>
-                          </div>
-                        )}
-                      </th>
-                    )}
+                      )}
+                    </th>
+                    {/* )} */}
                     {/* all this for super role */}
-                    {userType === "super" && (
-                      <th
-                        className={`${cellPad} text-left font-semibold whitespace-nowrap border-b border-white/20 w-24`}
-                      >
-                        Action
-                      </th>
-                    )}
+                    {/* {userType === "super" && ( */}
+                    <th
+                      className={`${cellPad} text-left font-semibold whitespace-nowrap border-b border-white/20 w-24`}
+                    >
+                      Action
+                    </th>
+                    {/* )} */}
                   </tr>
                 </thead>
                 <tbody className="bg-white">
@@ -872,16 +872,16 @@ function EmployeeListPage() {
                             </td>
                           ))}
                           <td className={`${cellPad} whitespace-nowrap`}>
-                            {userType === "super" && (
-                              <>
-                                <StatusToggle
-                                  isActive={isActive}
-                                  onToggle={() => handleStatusToggle(row)}
-                                  disabled={statusUpdateLoading}
-                                  loading={statusUpdateLoading}
-                                />
-                              </>
-                            )}
+                            {/* {userType === "super" && ( */}
+                            {/* <> */}
+                            <StatusToggle
+                              isActive={isActive}
+                              onToggle={() => handleStatusToggle(row)}
+                              disabled={statusUpdateLoading}
+                              loading={statusUpdateLoading}
+                            />
+                            {/* </> */}
+                            {/* )} */}
                           </td>
                           <td className={`${cellPad} whitespace-nowrap`}>
                             {userType === "super" && (
