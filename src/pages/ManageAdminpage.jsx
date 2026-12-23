@@ -13,6 +13,11 @@ import { fetchOfficesThunk } from "../store/slices/officeSlice";
 import { fetchEmployeesThunk } from "../store/slices/employeeSlice";
 import axios from "axios";
 import { FaFilter, FaTimes } from "react-icons/fa";
+import {
+  formatInactiveByName,
+  isProtectedInactiveRole,
+  isSuperAdminUser,
+} from "../utils/roleUtils";
 
 const HEADER_BLUE = "#1547bd";
 
@@ -23,6 +28,7 @@ const ESSENTIAL_COLUMNS = [
   { key: "email", label: "Email", minW: "min-w-[140px]" },
   { key: "phone", label: "Phone", minW: "min-w-[90px]" },
   { key: "officeid", label: "Office ID", minW: "min-w-[80px]" },
+  { key: "inactive_by", label: "Inactive By", minW: "min-w-[150px]" },
   // { key: "multi_officeid", label: "Multi Office", minW: "min-w-[90px]" },
 ];
 
@@ -39,6 +45,7 @@ const ALL_COLUMNS = [
   // { key: "lon", label: "Longitude" },
   { key: "type", label: "Type" },
   { key: "position", label: "Position" },
+  { key: "inactive_by", label: "Inactive By" },
   { key: "station_type", label: "Station Type" },
   { key: "deviceid", label: "Device ID" },
   // { key: "active_status", label: "Active Status" },
@@ -60,6 +67,7 @@ const EDITABLE_COLUMNS = [
   { key: "lon", label: "Longitude" },
   { key: "type", label: "Type" },
   { key: "position", label: "Position" },
+  { key: "inactive_by", label: "Inactive By" },
   { key: "station_type", label: "Station Type" },
 ];
 
@@ -71,6 +79,7 @@ function getRowKey(row, index) {
 function cellValue(row, key) {
   const v = row[key];
   if (v == null || v === "") return "—";
+  if (key === "inactive_by") return formatInactiveByName(v);
   return String(v);
 }
 
@@ -100,7 +109,7 @@ function ManageAdminPage() {
     (state) => state.admins,
   );
 
-  // const userType = useSelector((state) => state.auth.user?.type);
+  const userType = useSelector((state) => state.auth.user?.type);
   const auth = useSelector((state) => state.auth);
   const { items: offices } = useSelector((state) => state.offices);
   const { items: employees } = useSelector((state) => state.employees);
@@ -155,6 +164,7 @@ function ManageAdminPage() {
     email: "",
     phone: "",
     officeid: "",
+    inactive_by: "",
     active_status: "",
   });
   const [officeSearch, setOfficeSearch] = useState("");
@@ -463,6 +473,19 @@ function ManageAdminPage() {
     const adminId = admin.email;
     const currentStatus = admin.active_status == 1 ? 1 : 0;
     const newStatus = currentStatus === 1 ? 0 : 1;
+
+    if (
+      newStatus === 0 &&
+      (isProtectedInactiveRole(admin.position) ||
+        isProtectedInactiveRole(admin.type)) &&
+      !isSuperAdminUser(userType)
+    ) {
+      setBanner({
+        type: "error",
+        text: "Only Super Admin can inactive Manager, Supervisor, or TL roles",
+      });
+      return;
+    }
 
     try {
       await dispatch(
@@ -850,7 +873,7 @@ function ManageAdminPage() {
                   {pageRows.length === 0 ? (
                     <tr>
                       <td
-                        colSpan="9"
+                        colSpan={ESSENTIAL_COLUMNS.length + 4}
                         className="py-8 text-center text-sm text-slate-500"
                       >
                         No admins found.
@@ -904,12 +927,29 @@ function ManageAdminPage() {
                             </button>
                           </td>
                           <td className="px-2 py-2 text-center whitespace-nowrap">
-                            <StatusToggle
-                              isActive={isActive}
-                              onToggle={() => handleStatusToggle(row)}
-                              disabled={statusUpdateLoading}
-                              loading={statusUpdateLoading}
-                            />
+                            <div
+                              title={
+                                isActive &&
+                                (isProtectedInactiveRole(row.position) ||
+                                  isProtectedInactiveRole(row.type)) &&
+                                !isSuperAdminUser(userType)
+                                  ? "Only Super Admin can inactive Manager, Supervisor, or TL roles"
+                                  : ""
+                              }
+                            >
+                              <StatusToggle
+                                isActive={isActive}
+                                onToggle={() => handleStatusToggle(row)}
+                                disabled={
+                                  statusUpdateLoading ||
+                                  (isActive &&
+                                    (isProtectedInactiveRole(row.position) ||
+                                      isProtectedInactiveRole(row.type)) &&
+                                    !isSuperAdminUser(userType))
+                                }
+                                loading={statusUpdateLoading}
+                              />
+                            </div>
                           </td>
                           <td className="px-2 py-2 whitespace-nowrap text-center">
                             <button

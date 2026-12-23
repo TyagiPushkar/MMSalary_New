@@ -24,6 +24,7 @@ import {
 import { fetchXEmployeesThunk } from "../store/slices/employeeSlice";
 import { fetchOfficesThunk } from "../store/slices/officeSlice";
 import { FaFilter, FaTimes } from "react-icons/fa";
+import { formatInactiveByName } from "../utils/roleUtils";
 
 const HEADER_BLUE = "#1547bd";
 const HEADER_GRADIENT = "linear-gradient(135deg, #1547bd 0%, #1e5ad1 100%)";
@@ -37,6 +38,7 @@ const ESSENTIAL_COLUMNS = [
   { key: "officeid", label: "Office ID", minW: "min-w-[120px]" },
   { key: "time", label: "Joining Date", minW: "min-w-[120px]" },
   { key: "last_working_day", label: "Exit Date", minW: "min-w-[120px]" },
+  { key: "inactive_by", label: "Inactive By", minW: "min-w-[150px]" },
 ];
 
 // All columns for detail view
@@ -50,6 +52,7 @@ const ALL_COLUMNS = [
   { key: "employee_role", label: "Role", type: "text", icon: FiBriefcase },
   { key: "time", label: "Joining Date", type: "text", icon: FiCalendar },
   { key: "last_working_day", label: "Exit Date", type: "text", icon: FiClock },
+  { key: "inactive_by", label: "Inactive By", type: "text", icon: FiUser },
   { key: "fathers_name", label: "Father Name", type: "text", icon: FiUser },
   { key: "dob", label: "DOB", type: "text", icon: FiCalendar },
   { key: "address", label: "Address", type: "text", icon: FiHome },
@@ -96,6 +99,7 @@ function getRowKey(row, index) {
 function cellValue(row, key) {
   const v = row[key];
   if (v == null || v === "") return "—";
+  if (key === "inactive_by") return formatInactiveByName(v);
   return String(v);
 }
 
@@ -165,6 +169,7 @@ function ExEmployeePage() {
     employee_role: "",
     officeid: "",
     last_working_day: "",
+    inactive_by: "",
   });
 
   useEffect(() => {

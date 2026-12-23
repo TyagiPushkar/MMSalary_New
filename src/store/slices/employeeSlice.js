@@ -76,7 +76,9 @@ export const updateEmployeeStatusThunk = createAsyncThunk(
 
       return { employeeid, status, ...data };
     } catch (error) {
-      return thunkApi.rejectWithValue(error.message || "Status update failed");
+      return thunkApi.rejectWithValue(
+        error.response?.data?.message || error.message || "Status update failed",
+      );
     }
   },
 );

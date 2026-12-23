@@ -32,6 +32,11 @@ import { FaFilter, FaTimes } from "react-icons/fa";
 import axios from "axios";
 import { fetchRolesThunk } from "../store/slices/roleSlice";
 import { IconDelete } from "../components/addEmployee/AddEmployeeIcons";
+import {
+  formatInactiveByName,
+  isProtectedInactiveRole,
+  isSuperAdminUser,
+} from "../utils/roleUtils";
 
 const HEADER_BLUE = "#1547bd";
 const HEADER_GRADIENT = "linear-gradient(135deg, #1547bd 0%, #1e5ad1 100%)";
@@ -43,6 +48,7 @@ const ESSENTIAL_COLUMNS = [
   { key: "phone", label: "Phone", minW: "min-w-[130px]" },
   { key: "employee_role", label: "Role", minW: "min-w-[120px]" },
   { key: "officeid", label: "Office ID", minW: "min-w-[120px]" },
+  { key: "inactive_by", label: "Inactive By", minW: "min-w-[150px]" },
 ];
 
 // All columns for detail view
@@ -55,6 +61,7 @@ const ALL_COLUMNS = [
   { key: "officeid", label: "Office ID", type: "text", icon: FiMapPin },
   { key: "location", label: "Location", type: "text", icon: FiMapPin },
   { key: "employee_role", label: "Role", type: "text", icon: FiBriefcase },
+  { key: "inactive_by", label: "Inactive By", type: "text", icon: FiUser },
   { key: "time", label: "Joining Date", type: "text", icon: FiCalendar },
   { key: "fathers_name", label: "Father Name", type: "text", icon: FiUser },
   { key: "dob", label: "DOB", type: "text", icon: FiCalendar },
@@ -103,6 +110,7 @@ function getRowKey(row, index) {
 function cellValue(row, key) {
   const v = row[key];
   if (v == null || v === "") return "—";
+  if (key === "inactive_by") return formatInactiveByName(v);
   return String(v);
 }
 
@@ -194,6 +202,7 @@ function EmployeeListPage() {
     phone: "",
     employee_role: "",
     officeid: "",
+    inactive_by: "",
     status: "", // 👈 ADD THIS
   });
   const { roles } = useSelector((state) => state.roles);
@@ -322,6 +331,19 @@ function EmployeeListPage() {
     const employeeid = employee.employeeid;
     const currentStatus = employee.status == 1 ? 1 : 0;
     const newStatus = currentStatus === 1 ? 0 : 1;
+
+    if (
+      newStatus === 0 &&
+      isProtectedInactiveRole(employee.employee_role) &&
+      !isSuperAdminUser(userType)
+    ) {
+      setBanner({
+        type: "error",
+        text: "Only Super Admin can inactive Manager, Supervisor, or TL roles",
+      });
+      setTimeout(() => setBanner(null), 3000);
+      return;
+    }
 
     try {
       await dispatch(
@@ -872,16 +894,27 @@ function EmployeeListPage() {
                             </td>
                           ))}
                           <td className={`${cellPad} whitespace-nowrap`}>
-                            {/* {userType === "super" && ( */}
-                            {/* <> */}
-                            <StatusToggle
-                              isActive={isActive}
-                              onToggle={() => handleStatusToggle(row)}
-                              disabled={statusUpdateLoading}
-                              loading={statusUpdateLoading}
-                            />
-                            {/* </> */}
-                            {/* )} */}
+                            <div
+                              title={
+                                isActive &&
+                                isProtectedInactiveRole(row.employee_role) &&
+                                !isSuperAdminUser(userType)
+                                  ? "Only Super Admin can inactive Manager, Supervisor, or TL roles"
+                                  : ""
+                              }
+                            >
+                              <StatusToggle
+                                isActive={isActive}
+                                onToggle={() => handleStatusToggle(row)}
+                                disabled={
+                                  statusUpdateLoading ||
+                                  (isActive &&
+                                    isProtectedInactiveRole(row.employee_role) &&
+                                    !isSuperAdminUser(userType))
+                                }
+                                loading={statusUpdateLoading}
+                              />
+                            </div>
                           </td>
                           <td className={`${cellPad} whitespace-nowrap`}>
                             {userType === "super" && (
